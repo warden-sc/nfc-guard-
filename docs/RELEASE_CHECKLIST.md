@@ -27,7 +27,8 @@
 | 오프라인 재전송 큐 (이벤트·라벨) | ✅ 🔬 | `UploadQueue`. 지하철 등에서 확인 |
 | 감지 기록 위치 (기기 내 저장, 상태·정확도·측정 시각 구분) | ✅ 🔬 | `LocationLogger`. 실외·실내·지하 정확도와 지연 실측 ([확정 범위 5절](PROJECT_SCOPE.md#5-위치가-포함된-로그)) |
 | Play Integrity 등록 검증 (앱·서버) | ✅ | 서버 `nfcguard.integrity.mode=google` + 서비스 계정 필요 (👤) |
-| 릴리스 서명 (업로드 키) | 👤 | `keytool`로 업로드 키 생성 → `~/.gradle/gradle.properties`에 `nfcguard.signing.*` (커밋 금지) |
+| 내부 배포 APK/AAB 자동 생성 (CI 아티팩트, 내부용 APK는 고정 테스트 키로 덮어쓰기 설치) | ✅ | [내부 배포](INTERNAL_DISTRIBUTION.md) |
+| 릴리스 서명 (업로드 키) | 👤 | 키 생성 후 GitHub Secrets 4개 등록 → CI가 서명된 AAB 생성 ([방법](INTERNAL_DISTRIBUTION.md#play-업로드-키-등록-1회-운영-담당자)) |
 | versionCode 관리 | ✅ | 업로드마다 `-Pnfcguard.versionCode=N` 증가 |
 | NFC 동작 제한 + 해제·재시도 UX | ⏳ 🔬 | 0단계 결과로 경로 결정 후 구현 |
 | 다기종 배터리·백그라운드 생존 테스트 | 🔬 | 갤럭시(배터리 관리 강함), 픽셀, 기타 1종 이상. 하루 배터리 소모 기록 |

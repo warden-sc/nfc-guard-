@@ -38,6 +38,14 @@ android {
 
     // 업로드 키 서명 (Play App Signing 사용 시 이 키는 "업로드 키"). 키 파일·비밀번호는 커밋 금지
     signingConfigs {
+        // 내부 테스트용 고정 키 (저장소에 공개된 테스트 전용 키, Play 업로드에 절대 사용 금지).
+        // 기본 debug 키는 PC·CI마다 달라서 새 빌드를 덮어쓰기 설치할 수 없었음 -> 모든 debug 빌드가 같은 서명
+        getByName("debug") {
+            storeFile = file("internal-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("upload") {
             prop("nfcguard.signing.storeFile")?.let { storeFile = file(it) }
             storePassword = prop("nfcguard.signing.storePassword")
