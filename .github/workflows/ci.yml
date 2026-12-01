@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nfcguard
+          POSTGRES_USER: nfcguard
+          POSTGRES_PASSWORD: nfcguard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nfcguard" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: server-java
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Test (H2 + PostgreSQL)
+        run: ./mvnw -B test
+        env:
+          NFCGUARD_TEST_PG_URL: jdbc:postgresql://localhost:5432/nfcguard
+      - name: Docker image build
+        run: docker build -t nfcguard-server .
+
+  ml-python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml-python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test (TensorFlow 없이 도는 파이프라인 테스트)
+        run: |
+          pip install numpy requests cryptography pytest
+          python -m pytest -q tests
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      # Play 업로드 키: 저장소 Settings > Secrets and variables > Actions 에 등록하면 릴리스가 서명됨
+      # (등록 방법: docs/INTERNAL_DISTRIBUTION.md). 없으면 서명 안 된 릴리스 + 내부용 APK만 만든다.
+      - name: Prepare upload key (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.NFCGUARD_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NFCGUARD_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NFCGUARD_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NFCGUARD_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            mkdir -p ~/.gradle
+            {
+              echo "nfcguard.signing.storeFile=$RUNNER_TEMP/upload.jks"
+              echo "nfcguard.signing.storePassword=$STORE_PASSWORD"
+              echo "nfcguard.signing.keyAlias=$KEY_ALIAS"
+              echo "nfcguard.signing.keyPassword=$KEY_PASSWORD"
+            } >> ~/.gradle/gradle.properties
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+      - name: Unit tests + lint + debug/release builds
+        env:
+          # 내부 배포 빌드의 서버 주소: 저장소 Variables 의 NFCGUARD_BACKEND_URL (없으면 localhost + adb reverse)
+          BACKEND_URL: ${{ vars.NFCGUARD_BACKEND_URL || 'http://localhost:8080' }}
+        run: >-
+          ./gradlew --no-daemon
+          -Pnfcguard.versionCode=${{ github.run_number }}
+          -Pnfcguard.versionName=0.1.${{ github.run_number }}
+          -Pnfcguard.backendUrl=$BACKEND_URL
+          :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease
+      - name: Collect distributables
+        run: |
+          v=0.1.${{ github.run_number }}
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/nfcguard-$v-internal.apk"
+          if [ "$SIGNED" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/nfcguard-$v-release.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "dist/nfcguard-$v-release.aab"
+          else
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/nfcguard-$v-release-UNSIGNED.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "dist/nfcguard-$v-release-UNSIGNED.aab"
+          fi
+          ls -la dist
+      - name: Upload internal APK (팀 내부 설치용)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nfcguard-internal-apk
+          path: android/dist/*-internal.apk
+      - name: Upload release AAB/APK (Play 업로드용)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nfcguard-release
+          path: |
+            android/dist/*-release*.aab
+            android/dist/*-release*.apk
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: android/app/build/reports/lint-results-debug.html
