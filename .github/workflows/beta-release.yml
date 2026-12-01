@@ -3,6 +3,7 @@ name: Beta release
 # 태그 v<버전>-beta.<n> 을 푸시하면 공개 베타 APK를 빌드해 GitHub Releases에 올린다.
 #   예) git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1
 # 결과: https://github.com/<저장소>/releases 에서 누구나 다운로드, 받은 APK는 다른 사람에게 넘겨도 설치 가능
+# 서명: GitHub Secrets NFCGUARD_BETA_* (비공개 베타 키). 없으면 게시하지 않고 실패한다
 on:
   push:
     tags: ["v*-beta*"]
@@ -20,7 +21,27 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build beta APK (release 코드 + R8, 공개 테스트 키 서명)
+      - name: Prepare beta signing key (GitHub Secrets)
+        env:
+          KS_B64: ${{ secrets.NFCGUARD_BETA_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.NFCGUARD_BETA_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NFCGUARD_BETA_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NFCGUARD_BETA_KEY_PASSWORD }}
+        run: |
+          # 공개된 테스트 키로는 공개 배포하지 않는다. 베타 키가 없으면 여기서 중단
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::NFCGUARD_BETA_* Secrets 4개가 없습니다. docs/INTERNAL_DISTRIBUTION.md '베타 서명 키 등록'을 보세요."
+            exit 1
+          fi
+          mkdir -p "$HOME/.gradle"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/beta.jks"
+          {
+            echo "nfcguard.beta.signing.storeFile=$RUNNER_TEMP/beta.jks"
+            echo "nfcguard.beta.signing.storePassword=$KS_PASS"
+            echo "nfcguard.beta.signing.keyAlias=$KEY_ALIAS"
+            echo "nfcguard.beta.signing.keyPassword=$KEY_PASS"
+          } >> "$HOME/.gradle/gradle.properties"
+      - name: Build beta APK (release 코드 + R8, 비공개 베타 키 서명)
         working-directory: android
         run: |
           tag="${GITHUB_REF_NAME#v}"            # 0.1.0-beta.1
@@ -33,7 +54,9 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"; base="${tag%%-*}"   # 0.1.0
           mkdir -p release-assets
-          cp android/app/build/outputs/apk/beta/app-beta.apk "release-assets/nfcguard-$tag.apk"
+          apk=android/app/build/outputs/apk/beta/app-beta.apk
+          test -f "$apk" || { echo "::error::서명된 베타 APK가 없습니다"; exit 1; }
+          cp "$apk" "release-assets/nfcguard-$tag.apk"
           # 같은 버전의 Play 업로드용 서명 AAB가 저장소에 있으면 함께 첨부
           if ls distribution/v$base/*.aab >/dev/null 2>&1; then cp distribution/v$base/*.aab release-assets/; fi
           (cd release-assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
@@ -51,7 +74,8 @@ jobs:
           - 처음 실행 시 데이터 제공은 **"동의 안 함"**을 선택한다 (운영 서버 미구축, 감지·알림·기록은 서버 없이 동작)
           - 테스트 방법과 피드백 항목: [내부 배포 안내](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/INTERNAL_DISTRIBUTION.md)
           - \`.aab\` 파일은 Play Console 업로드용이며 폰에 직접 설치할 수 없다
-          - 이 APK는 공개 테스트 키로 서명되어 있다. Play 스토어 버전과는 서로 덮어쓰기 설치가 안 되며, 베타 기간에만 사용한다
+          - 이 APK는 팀 전용 베타 키로 서명되어 있다. **이 Releases 페이지에서 받은 파일만** 설치하고, 다른 곳에서 받은 같은 이름의 파일은 SHA256SUMS.txt와 대조한다
+          - Play 스토어 버전과는 서명이 달라 서로 덮어쓰기 설치가 안 된다
           NOTES
           gh release create "$GITHUB_REF_NAME" release-assets/* --prerelease \
             --title "NFC Guard $tag" --notes-file notes.md

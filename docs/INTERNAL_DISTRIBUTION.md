@@ -16,10 +16,20 @@
 ```bash
 git tag v0.1.0-beta.2 && git push origin v0.1.0-beta.2
 ```
-- `nfcguard-<버전>-beta.N.apk`: release와 같은 코드·R8, **공개 테스트 키 서명** → 로그인 없이 누구나 받고, 받은 파일을 다른 사람에게 보내도 설치된다
+- `nfcguard-<버전>-beta.N.apk`: release와 같은 코드·R8, **비공개 베타 키 서명** → 로그인 없이 누구나 받고, 받은 파일을 다른 사람에게 보내도 설치된다
+- 베타 키 Secrets(`NFCGUARD_BETA_*`)가 없으면 워크플로가 **게시하지 않고 실패**한다. 공개된 `internal-debug.keystore`로 서명하면 누구나 같은 키로 변조 APK를 만들어 "업데이트"로 덮어써 기기 내 기록(위치 포함)을 가져갈 수 있기 때문이다
 - 같은 버전의 서명 AAB가 `distribution/v<버전>/`에 있으면 함께 첨부된다 (Play 업로드용)
 - 베타 APK의 versionCode는 1000+실행번호라서 CI 내부용 APK 위에 덮어 설치된다. 반대로 베타 위에 CI 내부용(낮은 versionCode)은 설치되지 않으니 베타 테스터는 Releases 버전만 쓴다
-- 공개 키 서명이므로 **베타 기간 전용**이다. 정식 배포는 Play(업로드 키 → Play 앱 서명)로 한다
+- 정식 배포는 Play(업로드 키 → Play 앱 서명)로 한다. 베타 APK와 Play 버전은 서명이 달라 서로 덮어쓰기 설치가 안 된다
+
+### 베타 서명 키 등록 (1회, 운영 담당자)
+Play 업로드 키와 **다른 키**를 쓴다(베타 키가 새어도 Play 앱에는 영향이 없게).
+```bash
+keytool -genkeypair -v -keystore nfcguard-beta.jks -alias beta -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NFC Guard Beta"
+certutil -encode nfcguard-beta.jks beta.b64     # Windows (BEGIN/END 줄 삭제) · Linux: base64 -w0 nfcguard-beta.jks > beta.b64
+```
+저장소 **Settings → Secrets and variables → Actions**에 등록: `NFCGUARD_BETA_KEYSTORE_BASE64`(beta.b64 내용), `NFCGUARD_BETA_STORE_PASSWORD`, `NFCGUARD_BETA_KEY_ALIAS`(`beta`), `NFCGUARD_BETA_KEY_PASSWORD`.
+`gh`가 있으면 `gh secret set NFCGUARD_BETA_KEYSTORE_BASE64 < beta.b64` 처럼 등록할 수 있다. 등록 후 `beta.b64`는 지우고 `.jks`·비밀번호는 업로드 키와 따로 백업한다.
 
 ## 팀원 폰에 설치하기 (internal APK)
 1. `nfcguard-internal-apk` 받기 → 압축 풀기

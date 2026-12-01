@@ -52,6 +52,14 @@ android {
             keyAlias = prop("nfcguard.signing.keyAlias")
             keyPassword = prop("nfcguard.signing.keyPassword")
         }
+        // 공개 베타 배포용 비공개 키 (업로드 키와 분리: 유출돼도 Play 앱에는 영향 없음).
+        // CI는 GitHub Secrets NFCGUARD_BETA_* 에서 받는다. 키 파일·비밀번호는 커밋 금지
+        create("beta") {
+            prop("nfcguard.beta.signing.storeFile")?.let { storeFile = file(it) }
+            storePassword = prop("nfcguard.beta.signing.storePassword")
+            keyAlias = prop("nfcguard.beta.signing.keyAlias")
+            keyPassword = prop("nfcguard.beta.signing.keyPassword")
+        }
     }
 
     buildTypes {
@@ -63,11 +71,12 @@ android {
             // 서명 정보가 없으면 서명 안 된 AAB/APK (CI 빌드 검증용)
             if (prop("nfcguard.signing.storeFile") != null) signingConfig = signingConfigs.getByName("upload")
         }
-        // 공개 베타 테스트용: release와 같은 코드·R8 최적화, 서명만 공개 내부 테스트 키.
-        // 누구나 설치·재공유할 수 있는 APK를 만들기 위한 것 (Play 업로드에는 release를 쓴다)
+        // 공개 베타 테스트용: release와 같은 코드·R8 최적화, 서명은 비공개 베타 키.
+        // 공개된 internal-debug 키로 서명하면 누구나 같은 키로 변조 APK를 만들어 "업데이트"로 덮어쓸 수 있으므로 쓰지 않는다.
+        // 베타 키가 없으면 서명 없이 빌드되어 설치 불가 -> 워크플로가 게시를 중단한다
         create("beta") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (prop("nfcguard.beta.signing.storeFile") != null) signingConfigs.getByName("beta") else null
             matchingFallbacks += listOf("release")
         }
     }

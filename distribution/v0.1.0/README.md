@@ -17,7 +17,7 @@
 | 파일 | 용도 |
 |---|---|
 | `nfcguard-0.1.0-release.aab` | **Play Console 내부 테스트 업로드용.** 폰에 직접 설치할 수 없음 |
-| 베타 APK | **[GitHub Releases](https://github.com/warden-sc/nfc-guard-/releases)의 `nfcguard-0.1.0-beta.N.apk`** - 같은 코드·R8, 공개 테스트 키 서명. 누구나 받아 설치하고 다른 사람에게 넘겨도 설치 가능 |
+| 베타 APK | **[GitHub Releases](https://github.com/warden-sc/nfc-guard-/releases)의 `nfcguard-0.1.0-beta.N.apk`** - 같은 코드·R8, 비공개 베타 키 서명(GitHub Secrets). 누구나 받아 설치하고 다른 사람에게 넘겨도 설치 가능 |
 
 파일 무결성 확인: `sha256sum -c SHA256SUMS` (Windows: `certutil -hashfile <파일> SHA256`)
 
