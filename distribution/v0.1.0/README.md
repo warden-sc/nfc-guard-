@@ -17,12 +17,12 @@
 | 파일 | 용도 |
 |---|---|
 | `nfcguard-0.1.0-release.aab` | **Play Console 내부 테스트 업로드용.** 폰에 직접 설치할 수 없음 |
-| `nfcguard-0.1.0-release.apk` | (추가 예정) 같은 소스·같은 업로드 키로 서명한 릴리스 APK, 폰에 직접 설치하는 베타 테스트용 |
+| 베타 APK | **[GitHub Releases](https://github.com/warden-sc/nfc-guard-/releases)의 `nfcguard-0.1.0-beta.N.apk`** - 같은 코드·R8, 공개 테스트 키 서명. 누구나 받아 설치하고 다른 사람에게 넘겨도 설치 가능 |
 
 파일 무결성 확인: `sha256sum -c SHA256SUMS` (Windows: `certutil -hashfile <파일> SHA256`)
 
 ## 베타 테스트 방법
 - **Play 내부 테스트:** Play Console → 테스트 → 내부 테스트 → 새 버전에 AAB 업로드 → 테스터 링크 공유
-- **APK 직접 설치:** APK를 폰으로 옮겨 설치("출처를 알 수 없는 앱" 허용)
+- **APK 직접 설치:** Releases에서 받은 APK를 폰에서 열어 설치("출처를 알 수 없는 앱" 허용). 파일을 다른 사람에게 보내도 된다
 - Play로 설치한 앱과 APK로 설치한 앱은 서명(Play 앱 서명 키 vs 업로드 키)이 달라 서로 덮어쓰기 설치가 안 된다. 한쪽으로 통일할 것
 - 다음 버전은 versionCode 2 이상으로 빌드

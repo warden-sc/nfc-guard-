@@ -11,6 +11,16 @@
 | `nfcguard-release` | `nfcguard-0.1.N-release.aab` / `.apk` | **Play Console 업로드용** (R8 축소 적용). 업로드 키가 등록돼 있을 때만 서명됨 |
 | | `...-release-UNSIGNED.aab/.apk` | 업로드 키가 아직 없을 때. 설치·업로드 불가, 빌드 확인용 |
 
+## 공개 베타 배포 (GitHub Releases) - 외부 테스터 공유용
+태그를 푸시하면 `Beta release` 워크플로가 베타 APK를 빌드해 [Releases](https://github.com/warden-sc/nfc-guard-/releases)에 올린다.
+```bash
+git tag v0.1.0-beta.2 && git push origin v0.1.0-beta.2
+```
+- `nfcguard-<버전>-beta.N.apk`: release와 같은 코드·R8, **공개 테스트 키 서명** → 로그인 없이 누구나 받고, 받은 파일을 다른 사람에게 보내도 설치된다
+- 같은 버전의 서명 AAB가 `distribution/v<버전>/`에 있으면 함께 첨부된다 (Play 업로드용)
+- 베타 APK의 versionCode는 1000+실행번호라서 CI 내부용 APK 위에 덮어 설치된다. 반대로 베타 위에 CI 내부용(낮은 versionCode)은 설치되지 않으니 베타 테스터는 Releases 버전만 쓴다
+- 공개 키 서명이므로 **베타 기간 전용**이다. 정식 배포는 Play(업로드 키 → Play 앱 서명)로 한다
+
 ## 팀원 폰에 설치하기 (internal APK)
 1. `nfcguard-internal-apk` 받기 → 압축 풀기
 2. 폰으로 옮겨 설치("출처를 알 수 없는 앱" 허용) 또는 `adb install -r nfcguard-0.1.N-internal.apk`

@@ -1,0 +1,57 @@
+name: Beta release
+
+# 태그 v<버전>-beta.<n> 을 푸시하면 공개 베타 APK를 빌드해 GitHub Releases에 올린다.
+#   예) git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1
+# 결과: https://github.com/<저장소>/releases 에서 누구나 다운로드, 받은 APK는 다른 사람에게 넘겨도 설치 가능
+on:
+  push:
+    tags: ["v*-beta*"]
+
+permissions:
+  contents: write
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build beta APK (release 코드 + R8, 공개 테스트 키 서명)
+        working-directory: android
+        run: |
+          tag="${GITHUB_REF_NAME#v}"            # 0.1.0-beta.1
+          ./gradlew --no-daemon \
+            -Pnfcguard.versionName="$tag" \
+            -Pnfcguard.versionCode=$((1000 + ${{ github.run_number }})) \
+            -Pnfcguard.backendUrl="${{ vars.NFCGUARD_BACKEND_URL || 'http://localhost:8080' }}" \
+            :app:assembleBeta
+      - name: Collect assets
+        run: |
+          tag="${GITHUB_REF_NAME#v}"; base="${tag%%-*}"   # 0.1.0
+          mkdir -p release-assets
+          cp android/app/build/outputs/apk/beta/app-beta.apk "release-assets/nfcguard-$tag.apk"
+          # 같은 버전의 Play 업로드용 서명 AAB가 저장소에 있으면 함께 첨부
+          if ls distribution/v$base/*.aab >/dev/null 2>&1; then cp distribution/v$base/*.aab release-assets/; fi
+          (cd release-assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          cat > notes.md <<NOTES
+          ## NFC Guard $tag (베타 테스트)
+
+          **설치:** 아래 \`nfcguard-$tag.apk\`를 폰에서 받아 열고 "출처를 알 수 없는 앱" 설치를 허용한다.
+          받은 APK 파일을 다른 사람에게 그대로 보내도 설치할 수 있다.
+
+          - 처음 실행 시 데이터 제공은 **"동의 안 함"**을 선택한다 (운영 서버 미구축, 감지·알림·기록은 서버 없이 동작)
+          - 테스트 방법과 피드백 항목: [내부 배포 안내](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/INTERNAL_DISTRIBUTION.md)
+          - \`.aab\` 파일은 Play Console 업로드용이며 폰에 직접 설치할 수 없다
+          - 이 APK는 공개 테스트 키로 서명되어 있다. Play 스토어 버전과는 서로 덮어쓰기 설치가 안 되며, 베타 기간에만 사용한다
+          NOTES
+          gh release create "$GITHUB_REF_NAME" release-assets/* --prerelease \
+            --title "NFC Guard $tag" --notes-file notes.md

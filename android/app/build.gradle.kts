@@ -63,6 +63,13 @@ android {
             // 서명 정보가 없으면 서명 안 된 AAB/APK (CI 빌드 검증용)
             if (prop("nfcguard.signing.storeFile") != null) signingConfig = signingConfigs.getByName("upload")
         }
+        // 공개 베타 테스트용: release와 같은 코드·R8 최적화, 서명만 공개 내부 테스트 키.
+        // 누구나 설치·재공유할 수 있는 APK를 만들기 위한 것 (Play 업로드에는 release를 쓴다)
+        create("beta") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
