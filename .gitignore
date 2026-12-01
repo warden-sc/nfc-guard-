@@ -28,3 +28,9 @@ tools/local/platform-tools/
 # 소개 영상 렌더링 중간 산출물
 docs/media/promo-source/frames/
 docs/media/promo-source/sfx.wav
+
+# 업로드(서명) 키 - 절대 커밋 금지 (내부 테스트용 공개 키만 예외)
+*.jks
+*.keystore
+!android/app/internal-debug.keystore
+android/app/release/
